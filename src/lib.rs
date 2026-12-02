@@ -26,6 +26,7 @@
 //! The render function runs on the audio thread: it must not block, lock, or allocate. [`WaveformPlayer`] follows that rule and its tests
 //! check what can be checked (the callback only reads shared atomics and the sample buffer it owns).
 
+mod engine;
 mod manual;
 mod player;
 mod scene;
@@ -34,9 +35,10 @@ mod sink;
 #[cfg(feature = "cpal")]
 mod cpal_sink;
 
+pub use engine::{Command, Engine, EngineAudio, EngineError, EngineOptions, Event, Timing, engine};
 pub use manual::ManualSink;
 pub use player::{PlayerControl, PlayerError, WaveformPlayer};
-pub use scene::{MAX_VOICES, Scene, SceneError, SceneEvent, SceneRenderer, render_offline, render_to_end};
+pub use scene::{MAX_VOICES, NO_TAG, Scene, SceneError, SceneEvent, SceneRenderer, render_offline, render_to_end};
 pub use sink::{AudioSink, RenderFn, SinkConfig, SinkError, SinkHandle, SinkStats};
 
 #[cfg(feature = "cpal")]

@@ -32,4 +32,5 @@ pipewire = ["cpal", "cpal/pipewire"]
 
 [dependencies]
 weirdnet-media = "0.2"
+crossbeam-queue = "0.3"
 cpal = { version = "0.18", default-features = false, optional = true }

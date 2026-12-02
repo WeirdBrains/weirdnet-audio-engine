@@ -61,6 +61,8 @@ pub enum SceneError {
     NotFinite {
         event: usize,
     },
+    /// A loop of zero frames.
+    ZeroLoop,
 }
 
 impl std::fmt::Display for SceneError {
@@ -72,6 +74,7 @@ impl std::fmt::Display for SceneError {
             SceneError::ChannelMismatch { sound } => write!(f, "sound {sound} is neither mono nor the scene's channel count"),
             SceneError::UnknownSound { event } => write!(f, "event {event} names a sound that does not exist"),
             SceneError::NotFinite { event } => write!(f, "event {event} has a gain that is not a finite number"),
+            SceneError::ZeroLoop => write!(f, "the loop is zero frames long"),
         }
     }
 }
@@ -86,6 +89,7 @@ pub struct Scene {
     sounds: Vec<Waveform>,
     events: Vec<SceneEvent>,
     release_frames: u32,
+    loop_frames: Option<u64>,
 }
 
 impl Scene {
@@ -123,7 +127,22 @@ impl Scene {
             }
         }
         events.sort_by_key(|e| e.at);
-        Ok(Scene { sample_rate, channels, sounds, events, release_frames })
+        Ok(Scene { sample_rate, channels, sounds, events, release_frames, loop_frames: None })
+    }
+
+    /// Makes the scene repeat every `frames` frames: when the cursor reaches the end it returns to frame 0, and voices that are sounding
+    /// carry on across the wrap. Events at or past `frames` never play.
+    pub fn with_loop(mut self, frames: u64) -> Result<Scene, SceneError> {
+        if frames == 0 {
+            return Err(SceneError::ZeroLoop);
+        }
+        self.loop_frames = Some(frames);
+        Ok(self)
+    }
+
+    /// The loop length in frames, if the scene repeats.
+    pub fn loop_frames(&self) -> Option<u64> {
+        self.loop_frames
     }
 
     pub fn sample_rate(&self) -> u32 {
@@ -164,6 +183,9 @@ impl Scene {
     }
 }
 
+/// A voice's tag when it was started by a scene event rather than a live press.
+pub const NO_TAG: u32 = u32::MAX;
+
 #[derive(Debug, Clone, Copy)]
 struct Voice {
     active: bool,
@@ -171,13 +193,19 @@ struct Voice {
     /// The next frame of the sound to play.
     pos: u64,
     gain: f32,
-    /// The absolute frame the release begins on (`u64::MAX` for none).
-    release_at: u64,
+    /// How many frames of the sound play before the fade-out begins (`u64::MAX`: never).
+    release_after: u64,
+    /// A live voice that plays until [`SceneRenderer::release`].
+    held: bool,
+    tag: u32,
     /// Start order, to find the oldest voice.
     serial: u64,
 }
 
-const IDLE: Voice = Voice { active: false, sound: 0, pos: 0, gain: 0.0, release_at: u64::MAX, serial: 0 };
+const IDLE: Voice = Voice { active: false, sound: 0, pos: 0, gain: 0.0, release_after: u64::MAX, held: false, tag: NO_TAG, serial: 0 };
+
+/// How many ended tagged voices a renderer remembers between calls to [`SceneRenderer::drain_ended`].
+const ENDED_CAPACITY: usize = 64;
 
 /// Mixes a [`Scene`] block by block.
 pub struct SceneRenderer {
@@ -186,18 +214,20 @@ pub struct SceneRenderer {
     next_event: usize,
     voices: Vec<Voice>,
     serial: u64,
+    ended: [u32; ENDED_CAPACITY],
+    ended_len: usize,
 }
 
 impl SceneRenderer {
     pub fn new(scene: Arc<Scene>) -> SceneRenderer {
-        SceneRenderer { scene, cursor: 0, next_event: 0, voices: vec![IDLE; MAX_VOICES], serial: 0 }
+        SceneRenderer { scene, cursor: 0, next_event: 0, voices: vec![IDLE; MAX_VOICES], serial: 0, ended: [NO_TAG; ENDED_CAPACITY], ended_len: 0 }
     }
 
     pub fn scene(&self) -> &Arc<Scene> {
         &self.scene
     }
 
-    /// The frame the next block starts on.
+    /// The frame the next block starts on (inside the loop, for a looping scene).
     pub fn cursor(&self) -> u64 {
         self.cursor
     }
@@ -207,39 +237,118 @@ impl SceneRenderer {
         self.voices.iter().filter(|v| v.active).count()
     }
 
-    /// Nothing is sounding and no event is left.
+    /// Nothing is sounding and no event is left. A looping scene is never finished.
     pub fn is_finished(&self) -> bool {
-        self.next_event >= self.scene.events.len() && self.active_voices() == 0
+        self.scene.loop_frames.is_none() && self.next_event >= self.scene.events.len() && self.active_voices() == 0
     }
 
     /// Moves to `frame`: every voice stops, and events from `frame` on are still to come.
     pub fn seek(&mut self, frame: u64) {
         self.voices.fill(IDLE);
+        self.locate(frame);
+    }
+
+    /// Moves to `frame` and lets the voices that are sounding finish. In a looping scene `frame` wraps into the loop.
+    pub fn locate(&mut self, frame: u64) {
+        let frame = match self.scene.loop_frames {
+            Some(l) => frame % l,
+            None => frame,
+        };
         self.cursor = frame;
         self.next_event = self.scene.events.partition_point(|e| e.at < frame);
     }
 
-    fn start(&mut self, ev: SceneEvent) {
-        let slot = match self.voices.iter().position(|v| !v.active) {
-            Some(i) => i,
-            None => self.voices.iter().enumerate().min_by_key(|(_, v)| v.serial).map(|(i, _)| i).unwrap_or(0),
-        };
-        self.serial += 1;
-        let release_at = match ev.gate_frames {
-            Some(g) => ev.at.saturating_add(g.max(1)),
-            None => u64::MAX,
-        };
-        self.voices[slot] = Voice { active: true, sound: ev.sound, pos: 0, gain: ev.gain, release_at, serial: self.serial };
+    /// Swaps the scene for `scene` and starts at `cursor`. Every voice stops. Returns the old scene, so the caller can drop it where
+    /// dropping is allowed.
+    pub fn replace_scene(&mut self, scene: Arc<Scene>, cursor: u64) -> Arc<Scene> {
+        self.voices.fill(IDLE);
+        self.ended_len = 0;
+        let old = std::mem::replace(&mut self.scene, scene);
+        self.locate(cursor);
+        old
     }
 
-    /// Fills `out` (interleaved, `scene.channels()` per frame; a trailing partial frame is silenced) and advances. Allocation-free and
-    /// lock-free.
+    /// Starts `sound` of the scene now, with `tag` to find it again. A `gated` voice plays until [`release`](Self::release) and then
+    /// fades out over the scene's release; one that is not gated plays to its end. `false` if the scene has no such sound.
+    pub fn press(&mut self, sound: u32, gain: f32, gated: bool, tag: u32) -> bool {
+        if sound as usize >= self.scene.sounds.len() || !gain.is_finite() {
+            return false;
+        }
+        let slot = self.free_slot();
+        self.serial += 1;
+        self.voices[slot] = Voice { active: true, sound, pos: 0, gain, release_after: u64::MAX, held: gated, tag, serial: self.serial };
+        true
+    }
+
+    /// Begins the fade-out of every held voice with `tag`. Returns how many it released.
+    pub fn release(&mut self, tag: u32) -> usize {
+        let mut n = 0;
+        for v in self.voices.iter_mut().filter(|v| v.active && v.held && v.tag == tag) {
+            v.held = false;
+            v.release_after = v.pos;
+            n += 1;
+        }
+        n
+    }
+
+    /// Stops every voice at once.
+    pub fn stop_all(&mut self) {
+        for i in 0..self.voices.len() {
+            let v = self.voices[i];
+            if v.active {
+                self.note_ended(v.tag);
+            }
+        }
+        self.voices.fill(IDLE);
+    }
+
+    /// Calls `f` with the tag of each tagged voice that ended since the last call, oldest first. Allocation-free.
+    pub fn drain_ended(&mut self, mut f: impl FnMut(u32)) {
+        for i in 0..self.ended_len {
+            f(self.ended[i]);
+        }
+        self.ended_len = 0;
+    }
+
+    fn note_ended(&mut self, tag: u32) {
+        if tag != NO_TAG && self.ended_len < ENDED_CAPACITY {
+            self.ended[self.ended_len] = tag;
+            self.ended_len += 1;
+        }
+    }
+
+    fn free_slot(&mut self) -> usize {
+        match self.voices.iter().position(|v| !v.active) {
+            Some(i) => i,
+            None => {
+                let i = self.voices.iter().enumerate().min_by_key(|(_, v)| v.serial).map(|(i, _)| i).unwrap_or(0);
+                let tag = self.voices[i].tag;
+                self.note_ended(tag);
+                i
+            }
+        }
+    }
+
+    fn start(&mut self, ev: SceneEvent) {
+        let slot = self.free_slot();
+        self.serial += 1;
+        let release_after = match ev.gate_frames {
+            Some(g) => g.max(1),
+            None => u64::MAX,
+        };
+        self.voices[slot] =
+            Voice { active: true, sound: ev.sound, pos: 0, gain: ev.gain, release_after, held: false, tag: NO_TAG, serial: self.serial };
+    }
+
+    /// Fills `out` (interleaved, `scene.channels()` per frame; a trailing partial frame is silenced) and advances. Scene events start on
+    /// their frames and a looping scene wraps. Allocation-free and lock-free.
     pub fn render(&mut self, out: &mut [f32]) {
         out.fill(0.0);
         let ch = usize::from(self.scene.channels);
         let total = out.len() / ch;
         let mut done = 0usize;
         while done < total {
+            let loop_end = self.scene.loop_frames;
             while self.next_event < self.scene.events.len() && self.scene.events[self.next_event].at <= self.cursor {
                 let ev = self.scene.events[self.next_event];
                 self.start(ev);
@@ -249,17 +358,38 @@ impl SceneRenderer {
             if let Some(next) = self.scene.events.get(self.next_event) {
                 seg = seg.min((next.at - self.cursor) as usize);
             }
+            if let Some(l) = loop_end {
+                seg = seg.min((l - self.cursor) as usize);
+            }
             self.mix_segment(&mut out[done * ch..(done + seg) * ch], seg);
             self.cursor += seg as u64;
             done += seg;
+            if let Some(l) = loop_end
+                && self.cursor >= l
+            {
+                self.cursor = 0;
+                self.next_event = 0;
+            }
         }
+    }
+
+    /// Fills `out` with the voices that are sounding and nothing else: the cursor stays and no scene event starts. This is a stopped
+    /// transport, where live presses still sound, and the tail of a scene that was swapped out.
+    pub fn render_voices(&mut self, out: &mut [f32]) {
+        out.fill(0.0);
+        let ch = usize::from(self.scene.channels);
+        let total = out.len() / ch;
+        self.mix_segment(&mut out[..total * ch], total);
     }
 
     fn mix_segment(&mut self, out: &mut [f32], seg: usize) {
         let ch = usize::from(self.scene.channels);
         let release = u64::from(self.scene.release_frames);
-        let start = self.cursor;
-        for v in self.voices.iter_mut().filter(|v| v.active) {
+        for vi in 0..self.voices.len() {
+            let mut v = self.voices[vi];
+            if !v.active {
+                continue;
+            }
             let sound = &self.scene.sounds[v.sound as usize];
             let src = sound.samples();
             let src_ch = usize::from(sound.channels());
@@ -268,10 +398,10 @@ impl SceneRenderer {
             let mut ended = (n as u64) == remaining;
             let limit = n;
             for i in 0..limit {
-                let frame = start + i as u64;
+                let p = v.pos + i as u64;
                 let mut g = v.gain;
-                if frame >= v.release_at {
-                    let k = frame - v.release_at;
+                if p >= v.release_after {
+                    let k = p - v.release_after;
                     if k >= release {
                         n = i;
                         ended = true;
@@ -279,7 +409,7 @@ impl SceneRenderer {
                     }
                     g *= (release - k) as f32 / release as f32;
                 }
-                let at = (v.pos as usize + i) * src_ch;
+                let at = p as usize * src_ch;
                 let dst = &mut out[i * ch..(i + 1) * ch];
                 if src_ch == ch {
                     for (d, s) in dst.iter_mut().zip(&src[at..at + ch]) {
@@ -295,7 +425,9 @@ impl SceneRenderer {
             v.pos += n as u64;
             if ended {
                 v.active = false;
+                self.note_ended(v.tag);
             }
+            self.voices[vi] = v;
         }
     }
 }

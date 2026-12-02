@@ -2,6 +2,16 @@
 
 Running log for [weirdnet-audio-engine](https://github.com/WeirdBrains/weirdnet-audio-engine), newest first. Shared rules: the collective `AGENTS.md` and this repo's [AGENTS.md](AGENTS.md).
 
+## 2026-12-02: the live engine
+
+What changed: `src/engine.rs` adds `engine`, `Engine`, `EngineAudio`, `Command`, `Event`, `EngineOptions` and `Timing`; `Scene::with_loop`; and in `SceneRenderer` live voices (`press`, `release`, `stop_all`, tags), `locate`, `replace_scene`, `render_voices` and `drain_ended`. Voices now count their own frames, so a gate or a release survives a loop wrap. Commands travel in a bounded `crossbeam-queue` `ArrayQueue` (512 deep) and events come back the same way; a scene swap waits a block if the previous retired scene has not left yet. The clock is written once per callback behind a sequence number so a reader never sees half an update.
+
+Checks run: `cargo fmt --check`, `cargo clippy --all-targets --all-features -D warnings` and `cargo test`: 14 engine tests (a looping scene live against `render_offline` at nine block sizes, wrap and ring across the loop, press, gate and one-shot, pause with a live press, locate, scene swap with the old scene handed back, a refused format, rejected presses and panic, the dry tap before and after the master gain, a full tap that drops and counts, the clock maths, forty swaps in a row), and a counting-allocator test for the whole live path with presses, releases, swaps, pause, locate, panic and the tap.
+
+Not tested: a device test of the live engine (the cpal path ran only for the player), the cost of a busy scene in a real callback, and the dry tap's use from another thread under load.
+
+What's left and next: release 0.3.0 once CI is green on all three platforms.
+
 ## 2026-12-02: 0.2.0 released
 
 What changed: [0.2.0](https://crates.io/crates/weirdnet-audio-engine/0.2.0) is on crates.io (tag `v0.2.0`, docs on [docs.rs](https://docs.rs/weirdnet-audio-engine/0.2.0)). The release commit went out while the CI run of the scene commit was red on Windows: the allocation tests shared one global counter that the test harness also bumped. The crate itself was not affected, only the test. The next commit, `f2ca0fa`, counts allocations per thread and CI is green again on Linux, macOS and Windows.

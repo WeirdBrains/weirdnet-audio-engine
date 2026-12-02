@@ -86,3 +86,39 @@ fn scene_render_does_not_allocate() {
     let after = count();
     assert_eq!(after, before, "the scene render path allocated {} times", after - before);
 }
+
+#[test]
+fn live_engine_render_does_not_allocate() {
+    use std::sync::Arc;
+    use weirdnet_audio_engine::{Command, EngineOptions, Scene, SceneEvent, engine};
+    let sound = Waveform::tone(48_000, 220.0, 3_000, 0.5).unwrap();
+    let make = |n: u64| {
+        let events: Vec<SceneEvent> = (0..40u64).map(|i| SceneEvent::new(i * 211 + n, 0).with_gain(0.3).with_gate(400)).collect();
+        Arc::new(Scene::new(48_000, 2, vec![sound.clone()], events, 64).unwrap().with_loop(10_000).unwrap())
+    };
+    let (a, b) = (make(0), make(7));
+    let (control, mut audio) = engine(SinkConfig::new(48_000, 2), EngineOptions { dry_tap_frames: 100_000 }).unwrap();
+    let mut buf = vec![0.0f32; 2 * 3000]; // more than one internal chunk
+    let before = count();
+    control.send(Command::SetScene(a.clone())).unwrap();
+    control.send(Command::Play).unwrap();
+    for i in 0..40u32 {
+        control.send(Command::Press { sound: 0, gain: 0.5, gated: i % 2 == 0, tag: i }).unwrap();
+        if i % 5 == 4 {
+            control.send(Command::SetScene(if i % 10 == 4 { b.clone() } else { a.clone() })).unwrap();
+        }
+        if i % 7 == 0 {
+            control.send(Command::Release { tag: i }).unwrap();
+        }
+        audio.render(&mut buf);
+        let mut dry = [0.0f32; 512];
+        control.read_dry(&mut dry);
+        while control.poll_event().is_some() {}
+    }
+    control.send(Command::Pause).unwrap();
+    control.send(Command::Locate(123)).unwrap();
+    control.send(Command::Panic).unwrap();
+    audio.render(&mut buf);
+    let after = count();
+    assert_eq!(after, before, "the live engine allocated {} times", after - before);
+}
