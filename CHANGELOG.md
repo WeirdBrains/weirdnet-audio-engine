@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-02
+
+### Added
+
+- `Scene`, `SceneEvent` and `SceneRenderer`: sounds plus sorted events in frames, mixed block by block from a fixed pool of 64 voices with sample-exact event starts, gated voices with a release fade, and an allocation-free render path.
+- `render_offline` and `render_to_end`: the same mixer without a device, so an export matches live playback sample for sample whatever the block size.
+
 ## [0.1.0] - 2026-12-02
 
 ### Added
