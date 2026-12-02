@@ -2,6 +2,12 @@
 
 Running log for [weirdnet-audio-engine](https://github.com/WeirdBrains/weirdnet-audio-engine), newest first. Shared rules: the collective `AGENTS.md` and this repo's [AGENTS.md](AGENTS.md).
 
+## 2026-12-02: 0.3.0 released
+
+- Released `weirdnet-audio-engine` 0.3.0 (commit b70d55a, tag v0.3.0): the live engine. On [crates.io](https://crates.io/crates/weirdnet-audio-engine/0.3.0); docs.rs built it ([docs](https://docs.rs/weirdnet-audio-engine/0.3.0/weirdnet_audio_engine/)). CI was green on the release commit (Linux, macOS, Windows).
+- 0.2.0 was released while its CI was red: the first live-engine commit failed one test (a global allocation counter that other test threads polluted) and my release wait loop ignored the result. The crate itself was fine (only a test was wrong). The test counts allocations per thread now (3d94a6f) and the release is gated on green CI.
+- The live engine has now also run on a real cpal stream: `drummachine-desktop` plays through it on cpal's PipeWire host (private null sink) at buffers of 128, 256 and 1024 frames, with hot keys, loop and gate pads, and no errors in the log.
+
 ## 2026-12-02: the live engine
 
 What changed: `src/engine.rs` adds `engine`, `Engine`, `EngineAudio`, `Command`, `Event`, `EngineOptions` and `Timing`; `Scene::with_loop`; and in `SceneRenderer` live voices (`press`, `release`, `stop_all`, tags), `locate`, `replace_scene`, `render_voices` and `drain_ended`. Voices now count their own frames, so a gate or a release survives a loop wrap. Commands travel in a bounded `crossbeam-queue` `ArrayQueue` (512 deep) and events come back the same way; a scene swap waits a block if the previous retired scene has not left yet. The clock is written once per callback behind a sequence number so a reader never sees half an update.
