@@ -1,0 +1,13 @@
+# Handoff
+
+Running log for [weirdnet-audio-engine](https://github.com/WeirdBrains/weirdnet-audio-engine), newest first. Shared rules: the collective `AGENTS.md` and this repo's [AGENTS.md](AGENTS.md).
+
+## 2026-12-02: seeded 0.1.0
+
+What changed: the first version of the crate. `AudioSink` (`default_config`, `start` with an exact config or `UnsupportedConfig`), `SinkConfig`, `RenderFn`, `SinkHandle`, `SinkStats`, `SinkError`; `ManualSink` for deterministic tests; `WaveformPlayer` with `PlayerControl` (play, pause, seek, loop, gain, position) over [weirdnet-media](https://github.com/WeirdBrains/weirdnet-media)'s `waveform::Waveform`; `CpalSink` behind the feature `cpal` (and `pipewire` for cpal's native backend). `scripts/private-pipewire.sh` runs the ignored device tests against a private PipeWire with a null sink. CI on Linux (with `libasound2-dev`), macOS and Windows, with the vendored `weirdnet-release` (helpers 0.5.1).
+
+Checks run: `cargo fmt --check`, `cargo clippy --all-targets -D warnings` with no features, with `cpal` and with all features, `cargo test` (16 unit tests, the no-allocation test, a doc example; 18 unit tests with `cpal`), `cargo doc --no-deps --features cpal` with `-D warnings`, and the two ignored device tests through `scripts/private-pipewire.sh` (the player plays a second of tone through ALSA into the null sink; an impossible config is an error carrying the device default).
+
+Not tested: CI does not run the device tests or build the `pipewire` feature (it needs PipeWire development packages); other cpal backends (CoreAudio, WASAPI, AAudio) are built but not exercised; no listening tests.
+
+What's left and next: release 0.1.0 with `scripts/weirdnet-release/run --first` once CI is green.

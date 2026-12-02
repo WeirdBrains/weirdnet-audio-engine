@@ -1,0 +1,35 @@
+[package]
+name = "weirdnet-audio-engine"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+description = "Audio engine pieces for Weirdnet: the AudioSink trait, a manual sink for tests, a cpal device sink (feature `cpal`) and a waveform player."
+authors = ["Weird Brains LLC"]
+license = "BSD-3-Clause"
+repository = "https://github.com/WeirdBrains/weirdnet-audio-engine"
+documentation = "https://docs.rs/weirdnet-audio-engine"
+readme = "README.md"
+keywords = ["audio", "playback", "cpal", "realtime", "weirdnet"]
+categories = ["multimedia::audio"]
+include = ["src/**", "scripts/private-pipewire.sh", "README.md", "CHANGELOG.md", "LICENSE"]
+
+[package.metadata.docs.rs]
+features = ["cpal"]
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+
+[features]
+default = []
+# The cpal device sink: ALSA, PulseAudio-compatible and PipeWire servers on Linux through ALSA, AAudio on Android, and so on.
+cpal = ["dep:cpal"]
+# Also builds cpal's native PipeWire backend, selectable with `CpalSink::pipewire()`.
+pipewire = ["cpal", "cpal/pipewire"]
+
+[dependencies]
+weirdnet-media = "0.2"
+cpal = { version = "0.18", default-features = false, optional = true }
