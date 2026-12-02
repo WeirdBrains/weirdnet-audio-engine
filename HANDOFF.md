@@ -2,7 +2,7 @@
 
 Running log for [weirdnet-audio-engine](https://github.com/WeirdBrains/weirdnet-audio-engine), newest first. Shared rules: the collective `AGENTS.md` and this repo's [AGENTS.md](AGENTS.md).
 
-## 2026-12-02: scenes and the offline renderer (unreleased)
+## 2026-12-02: scenes and the offline renderer
 
 What changed: `Scene`, `SceneEvent`, `SceneRenderer`, `render_offline` and `render_to_end` in `src/scene.rs`. One mixer for a device and for an export: a fixed pool of 64 voices, blocks split at event boundaries so events start on their exact frame, gated voices fade out over the scene's release, mono sounds play on every channel, the oldest voice is stolen when the pool is full. Nothing allocates in `render` (a counting-allocator test, and the allocation tests now take turns because the counter is global).
 
