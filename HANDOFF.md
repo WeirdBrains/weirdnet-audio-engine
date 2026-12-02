@@ -2,6 +2,16 @@
 
 Running log for [weirdnet-audio-engine](https://github.com/WeirdBrains/weirdnet-audio-engine), newest first. Shared rules: the collective `AGENTS.md` and this repo's [AGENTS.md](AGENTS.md).
 
+## 2026-12-02: released 0.1.0
+
+What changed: the first release with `scripts/weirdnet-release/run cut --first`. Release commit [`2394e8e`](https://github.com/WeirdBrains/weirdnet-audio-engine/commit/2394e8edb1a3256dbb074045b53016405b9158fa), tag [`v0.1.0`](https://github.com/WeirdBrains/weirdnet-audio-engine/releases/tag/v0.1.0), on [crates.io](https://crates.io/crates/weirdnet-audio-engine/0.1.0) and [docs.rs](https://docs.rs/weirdnet-audio-engine/0.1.0).
+
+Checks run: CI on the commit before the release (green on Linux, macOS and Windows), the release tool's checks (fmt, clippy `-D warnings`, tests, docs), `cargo publish` verification.
+
+Not tested: as in the seed entry.
+
+What's left and next: nothing for this release.
+
 ## 2026-12-02: seeded 0.1.0
 
 What changed: the first version of the crate. `AudioSink` (`default_config`, `start` with an exact config or `UnsupportedConfig`), `SinkConfig`, `RenderFn`, `SinkHandle`, `SinkStats`, `SinkError`; `ManualSink` for deterministic tests; `WaveformPlayer` with `PlayerControl` (play, pause, seek, loop, gain, position) over [weirdnet-media](https://github.com/WeirdBrains/weirdnet-media)'s `waveform::Waveform`; `CpalSink` behind the feature `cpal` (and `pipewire` for cpal's native backend). `scripts/private-pipewire.sh` runs the ignored device tests against a private PipeWire with a null sink. CI on Linux (with `libasound2-dev`), macOS and Windows, with the vendored `weirdnet-release` (helpers 0.5.1).
