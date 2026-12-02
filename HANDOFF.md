@@ -2,9 +2,15 @@
 
 Running log for [weirdnet-audio-engine](https://github.com/WeirdBrains/weirdnet-audio-engine), newest first. Shared rules: the collective `AGENTS.md` and this repo's [AGENTS.md](AGENTS.md).
 
+## 2026-12-02: 0.2.0 released
+
+What changed: [0.2.0](https://crates.io/crates/weirdnet-audio-engine/0.2.0) is on crates.io (tag `v0.2.0`, docs on [docs.rs](https://docs.rs/weirdnet-audio-engine/0.2.0)). The release commit went out while the CI run of the scene commit was red on Windows: the allocation tests shared one global counter that the test harness also bumped. The crate itself was not affected, only the test. The next commit, `f2ca0fa`, counts allocations per thread and CI is green again on Linux, macOS and Windows.
+
+What's left and next: the live engine (transport, command and event queues, scene swap, monitor bus) as 0.3.0.
+
 ## 2026-12-02: scenes and the offline renderer
 
-What changed: `Scene`, `SceneEvent`, `SceneRenderer`, `render_offline` and `render_to_end` in `src/scene.rs`. One mixer for a device and for an export: a fixed pool of 64 voices, blocks split at event boundaries so events start on their exact frame, gated voices fade out over the scene's release, mono sounds play on every channel, the oldest voice is stolen when the pool is full. Nothing allocates in `render` (a counting-allocator test, and the allocation tests now take turns because the counter is global).
+What changed: `Scene`, `SceneEvent`, `SceneRenderer`, `render_offline` and `render_to_end` in `src/scene.rs`. One mixer for a device and for an export: a fixed pool of 64 voices, blocks split at event boundaries so events start on their exact frame, gated voices fade out over the scene's release, mono sounds play on every channel, the oldest voice is stolen when the pool is full. Nothing allocates in `render` (a counting-allocator test that counts per thread).
 
 Checks run: `cargo fmt --check`, `cargo clippy --all-targets --all-features -D warnings`, `cargo test` (12 new unit tests: exact event frames, summing, gain, mono and stereo, gate fade and cut, tails and `end_frame`, voice stealing, seek, validation errors, sort order, and the block size never changing a sample at sizes 1 to 149; one new no-allocation test).
 
