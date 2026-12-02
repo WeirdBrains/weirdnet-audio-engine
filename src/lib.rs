@@ -4,6 +4,8 @@
 //!   a device backend is one implementation of this trait.
 //! * [`ManualSink`]: a sink with no device, driven by the caller (`render_block`). It makes engine code deterministic to test.
 //! * `CpalSink` (feature `cpal`): the real device.
+//! * [`Scene`], [`SceneRenderer`], [`render_offline`]: sounds and sorted events in frames, and the one mixer that plays them: block by block from
+//!   a device callback, or offline for an export that matches live playback sample for sample.
 //! * [`WaveformPlayer`]: renders one [`weirdnet_media::waveform::Waveform`] with play, pause, seek, loop and gain, as the simplest source to play and the
 //!   reference for what any other source should do.
 //!
@@ -26,6 +28,7 @@
 
 mod manual;
 mod player;
+mod scene;
 mod sink;
 
 #[cfg(feature = "cpal")]
@@ -33,6 +36,7 @@ mod cpal_sink;
 
 pub use manual::ManualSink;
 pub use player::{PlayerControl, PlayerError, WaveformPlayer};
+pub use scene::{MAX_VOICES, Scene, SceneError, SceneEvent, SceneRenderer, render_offline, render_to_end};
 pub use sink::{AudioSink, RenderFn, SinkConfig, SinkError, SinkHandle, SinkStats};
 
 #[cfg(feature = "cpal")]
