@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-02
+
+### Added
+
+- `engine`, `Engine` and `EngineAudio`: the live engine. `Command`s (press with a tag, release, play, pause, locate, scene swap, master gain, panic) go to the audio thread through a bounded lock-free queue and apply at the next block; `Event`s (scene retired, voice started and ended, rejected) come back. A scene swap keeps the cursor, lets the old scene's voices finish on its own sounds and returns the old scene to be dropped off the audio thread.
+- `Scene::with_loop`: a scene that repeats on an exact frame, with voices ringing across the wrap. A loop played live matches `render_offline` sample for sample at any block size.
+- `SceneRenderer` gains live voices (`press`, `release`, `stop_all`, tags), `locate`, `replace_scene`, `render_voices` and `drain_ended`.
+- The dry bus (the voices, before any gain) with an optional tap, the monitor bus the device plays, and `Timing`: output frames mapped to a monotonic clock for later transport sync.
+
 ## [0.2.0] - 2026-12-02
 
 ### Added
