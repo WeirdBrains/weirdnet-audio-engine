@@ -304,8 +304,8 @@ impl SceneRenderer {
 
     /// Calls `f` with the tag of each tagged voice that ended since the last call, oldest first. Allocation-free.
     pub fn drain_ended(&mut self, mut f: impl FnMut(u32)) {
-        for i in 0..self.ended_len {
-            f(self.ended[i]);
+        for tag in &self.ended[..self.ended_len] {
+            f(*tag);
         }
         self.ended_len = 0;
     }
