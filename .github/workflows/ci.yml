@@ -1,0 +1,37 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+env:
+  CARGO_TERM_COLOR: always
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets --features cpal -- -D warnings
+      - run: cargo test --locked --features cpal
+      - run: cargo doc --locked --no-deps --features cpal
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - run: cargo package --locked
+      - if: runner.os == 'Linux'
+        uses: actions/cache@v4
+        with:
+          path: scripts/weirdnet-release/target
+          key: weirdnet-release-${{ hashFiles('scripts/weirdnet-release/Cargo.lock') }}
+      - if: runner.os == 'Linux'
+        run: scripts/weirdnet-release/run validate
+        env:
+          CARGO_TARGET_DIR: scripts/weirdnet-release/target
