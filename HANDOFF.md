@@ -2,11 +2,13 @@
 
 Running log for [weirdnet-audio-engine](https://github.com/WeirdBrains/weirdnet-audio-engine), newest first. Shared rules: the collective `AGENTS.md` and this repo's [AGENTS.md](AGENTS.md).
 
-## 2026-12-03: the router (SongNotes S1)
+## 2026-12-03: 0.5.0 released (the router, SongNotes S1)
+
+- Released `weirdnet-audio-engine` 0.5.0 (tag v0.5.0) after green CI on 1093530 (Linux, macOS, Windows). On [crates.io](https://crates.io/crates/weirdnet-audio-engine/0.5.0); docs at [docs.rs](https://docs.rs/weirdnet-audio-engine/0.5.0/weirdnet_audio_engine/).
 
 - What changed: `src/router.rs` (`router`, `RouterControl`, `RouterAudio`, `RouterInput`, `RouterTap`, `Route`, `RouterError`, `MAX_ENDPOINTS` 64, `DEVICE`) and, behind the new feature `route`, `src/route_exec.rs` implementing `weirdnet_audio_route::Executor`. The graph owns routes between its own ports; the router keeps its own wiring (a bus to the device). CI now builds and tests with `cpal,route`.
 - Checks: `tests/router.rs` (fan-in and fan-out, the same bytes for the same routes in any order, chained buses, loops and wrong directions refused with nothing changed, mute and per-destination solo, the limiter ceiling and recovery, an input fed from another thread, 64 endpoints and blocks longer than a chunk), `tests/route_exec.rs` (a graph with a remote edge, a disabled edge and a sink, the same bytes after `to_records`/`from_records`, a refused graph, a dropped connection), and `tests/no_alloc.rs` for the router render.
-- Next: release 0.5.0 after green CI.
+- Next: S2, remote edges in weirdnet-audio-stream.
 
 ## 2026-12-03: 0.4.1 released (gain ramp)
 
