@@ -2,6 +2,11 @@
 
 Running log for [weirdnet-audio-engine](https://github.com/WeirdBrains/weirdnet-audio-engine), newest first. Shared rules: the collective `AGENTS.md` and this repo's [AGENTS.md](AGENTS.md).
 
+## 2026-12-03: 0.4.1 released (gain ramp)
+
+- Released `weirdnet-audio-engine` 0.4.1 (tag v0.4.1) after green CI on aae41b4. On [crates.io](https://crates.io/crates/weirdnet-audio-engine/0.4.1).
+- What changed: a master gain change while playing ramps across one block (no zipper clicks when the drum machine ducks under talkback); a gain set before the first block applies at once. New test `a_gain_change_while_playing_ramps_over_one_block`; the sample-exact and allocation tests still pass.
+
 ## 2026-12-03: 0.4.0 released (input and talkback)
 
 - Released `weirdnet-audio-engine` 0.4.0 (tag v0.4.0) after green CI on e8cd7e8 (Linux, macOS, Windows). On [crates.io](https://crates.io/crates/weirdnet-audio-engine/0.4.0); docs at [docs.rs](https://docs.rs/weirdnet-audio-engine/0.4.0/weirdnet_audio_engine/).
