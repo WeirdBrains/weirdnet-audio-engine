@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- `Command::SetGain` while playing ramps the master gain across one block instead of stepping, so a fader or a talkback ducker does not click. A gain set before the first block still applies at once.
+
 ## [0.4.0] - 2026-12-03
 
 ### Added

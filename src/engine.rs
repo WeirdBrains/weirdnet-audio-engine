@@ -270,6 +270,8 @@ pub struct EngineAudio {
     silent: Arc<Scene>,
     playing: bool,
     gain: f32,
+    gain_now: f32,
+    rendered: bool,
     pending_retire: Option<Arc<Scene>>,
     deferred: Option<Command>,
     dry: Vec<f32>,
@@ -304,6 +306,8 @@ pub fn engine(config: SinkConfig, options: EngineOptions) -> Result<(Engine, Eng
         silent,
         playing: false,
         gain: 1.0,
+        gain_now: 1.0,
+        rendered: false,
         pending_retire: None,
         deferred: None,
         dry: vec![0.0; CHUNK_FRAMES * ch],
@@ -376,8 +380,18 @@ impl EngineAudio {
             }
         }
         // The monitor bus: the dry bus now, and the inputs of other sources when there are any.
-        for (o, d) in out.iter_mut().zip(dry.iter()) {
-            *o = *d * self.gain;
+        self.rendered = true;
+        // A gain change ramps across one block, so a fader or a ducker does not click.
+        if self.gain_now == self.gain || out.is_empty() {
+            for (o, d) in out.iter_mut().zip(dry.iter()) {
+                *o = *d * self.gain;
+            }
+        } else {
+            let step = (self.gain - self.gain_now) / out.len() as f32;
+            for (i, (o, d)) in out.iter_mut().zip(dry.iter()).enumerate() {
+                *o = *d * (self.gain_now + step * (i + 1) as f32);
+            }
+            self.gain_now = self.gain;
         }
     }
 
@@ -450,6 +464,10 @@ impl EngineAudio {
             Command::SetGain(g) => {
                 if g.is_finite() {
                     self.gain = g;
+                    // before the first block there is nothing to ramp from
+                    if !self.rendered {
+                        self.gain_now = g;
+                    }
                 }
             }
             Command::Panic => {

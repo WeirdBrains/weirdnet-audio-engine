@@ -286,3 +286,17 @@ fn a_zero_loop_is_an_error() {
     let s = Scene::new(RATE, 1, vec![], vec![], 0).unwrap();
     assert!(s.with_loop(0).is_err());
 }
+
+#[test]
+fn a_gain_change_while_playing_ramps_over_one_block() {
+    let mut r = rig(EngineOptions::default());
+    let scene = Arc::new(Scene::new(RATE, 1, vec![Waveform::new(RATE, 1, vec![0.5; 4096]).unwrap()], vec![], 0).unwrap());
+    r.control.send(Command::SetScene(scene)).unwrap();
+    r.control.send(Command::Press { sound: 0, gain: 1.0, gated: false, tag: 1 }).unwrap();
+    assert!(r.render(64).iter().all(|s| *s == 0.5), "the first gain applies at once");
+    r.control.send(Command::SetGain(0.25)).unwrap();
+    let ramp = r.render(64);
+    assert!(ramp.windows(2).all(|w| w[1] <= w[0]), "falls smoothly");
+    assert!(ramp[0] > 0.48 && (ramp[63] - 0.125).abs() < 1e-6, "{} .. {}", ramp[0], ramp[63]);
+    assert!(r.render(64).iter().all(|s| (*s - 0.125).abs() < 1e-6), "then holds");
+}
