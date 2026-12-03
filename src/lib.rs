@@ -4,6 +4,9 @@
 //!   a device backend is one implementation of this trait.
 //! * [`ManualSink`]: a sink with no device, driven by the caller (`render_block`). It makes engine code deterministic to test.
 //! * `CpalSink` (feature `cpal`): the real device.
+//! * [`AudioSource`], [`ManualSource`] and `CpalSource` (feature `cpal`): the input boundary, a capture function called from the device's input thread.
+//! * [`talkback`]: voices between people on a bus of their own: the mic switch (starts muted), a level gate, a speaker mixer with jitter
+//!   buffers, volume and mute, and a ducker for the music.
 //! * [`Scene`], [`SceneRenderer`], [`render_offline`]: sounds and sorted events in frames, and the one mixer that plays them: block by block from
 //!   a device callback, or offline for an export that matches live playback sample for sample.
 //! * [`WaveformPlayer`]: renders one [`weirdnet_media::waveform::Waveform`] with play, pause, seek, loop and gain, as the simplest source to play and the
@@ -27,15 +30,18 @@
 //! check what can be checked (the callback only reads shared atomics and the sample buffer it owns).
 
 mod engine;
+mod input;
 mod manual;
 mod player;
 mod scene;
 mod sink;
+pub mod talkback;
 
 #[cfg(feature = "cpal")]
 mod cpal_sink;
 
 pub use engine::{Command, Engine, EngineAudio, EngineError, EngineOptions, Event, Timing, engine};
+pub use input::{AudioSource, CaptureFn, ManualSource};
 pub use manual::ManualSink;
 pub use player::{PlayerControl, PlayerError, WaveformPlayer};
 pub use scene::{MAX_VOICES, NO_TAG, Scene, SceneError, SceneEvent, SceneRenderer, render_offline, render_to_end};
@@ -43,3 +49,5 @@ pub use sink::{AudioSink, RenderFn, SinkConfig, SinkError, SinkHandle, SinkStats
 
 #[cfg(feature = "cpal")]
 pub use cpal_sink::CpalSink;
+#[cfg(feature = "cpal")]
+pub use input::CpalSource;

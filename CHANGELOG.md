@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- `AudioSource`, `ManualSource` and `CpalSource` (feature `cpal`): the input boundary. A capture function gets interleaved f32 blocks from the device's input thread; `ManualSource` drives it from a test.
+- `talkback`: `MicSwitch` (starts muted; push to talk; a mute from outside wins), `MicGate` (level gate with hold), `talkback_bus` (a separate mixer of mono speakers, each with a jitter buffer, volume and mute, a mute for all, and an "active" flag; allocation-free render) and `Ducker` (the smoothed music gain while someone talks; 0 dB is off).
+
 ## [0.3.0] - 2026-12-02
 
 ### Added
