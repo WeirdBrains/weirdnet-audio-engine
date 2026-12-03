@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-03
+
 ### Added
 
 - `router`: a fan-in router of named endpoints (sources, inputs fed from other threads, chaining buses, taps and the device) with routes and gains, a deterministic sum order, refused bus loops, mute, per-destination solo, peak limiters and levels. The render path does not allocate.
