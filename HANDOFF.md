@@ -2,6 +2,14 @@
 
 Running log for [weirdnet-audio-engine](https://github.com/WeirdBrains/weirdnet-audio-engine), newest first. Shared rules: the collective `AGENTS.md` and this repo's [AGENTS.md](AGENTS.md).
 
+## 2026-12-03: 0.4.0 released (input and talkback)
+
+- Released `weirdnet-audio-engine` 0.4.0 (tag v0.4.0) after green CI on e8cd7e8 (Linux, macOS, Windows). On [crates.io](https://crates.io/crates/weirdnet-audio-engine/0.4.0); docs at [docs.rs](https://docs.rs/weirdnet-audio-engine/0.4.0/weirdnet_audio_engine/).
+- What changed: `src/input.rs` (`AudioSource`, `CaptureFn`, `ManualSource`, `CpalSource` behind `cpal`) and `src/talkback.rs` (`MicSwitch` starting muted with push to talk and a forced mute, `MicGate`, `talkback_bus` with per-speaker lock-free queues, a jitter prebuffer, volume, mute, mute-all and an active flag, and `Ducker`). Talkback is its own bus; nothing here mixes it into music.
+- Checks run: fmt, clippy `-D warnings` (all features and none), docs with `-D warnings`, 35 unit tests plus the integration and doc tests.
+- Next: SongNotes C6 uses this in the collab app (talkback) and the drum machine (ducking).
+
+
 ## 2026-12-02: 0.3.0 released
 
 - Released `weirdnet-audio-engine` 0.3.0 (commit b70d55a, tag v0.3.0): the live engine. On [crates.io](https://crates.io/crates/weirdnet-audio-engine/0.3.0); docs.rs built it ([docs](https://docs.rs/weirdnet-audio-engine/0.3.0/weirdnet_audio_engine/)). CI was green on the release commit (Linux, macOS, Windows).
