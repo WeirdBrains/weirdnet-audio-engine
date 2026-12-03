@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-03
+
 ### Added
 
 - `AudioSource`, `ManualSource` and `CpalSource` (feature `cpal`): the input boundary. A capture function gets interleaved f32 blocks from the device's input thread; `ManualSource` drives it from a test.
