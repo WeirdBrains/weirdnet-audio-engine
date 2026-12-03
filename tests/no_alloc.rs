@@ -122,3 +122,33 @@ fn live_engine_render_does_not_allocate() {
     let after = count();
     assert_eq!(after, before, "the live engine allocated {} times", after - before);
 }
+
+#[test]
+fn router_render_does_not_allocate() {
+    use weirdnet_audio_engine::router::{DEVICE, Route, router};
+    let (mut c, mut a) = router(SinkConfig::new(48_000, 2));
+    c.add_source("a", Box::new(|out: &mut [f32]| out.fill(0.3))).unwrap();
+    let input = c.add_input("in", 4096).unwrap();
+    let tap = c.add_tap("rec", 8192).unwrap();
+    c.add_bus("bus/in", "bus/out").unwrap();
+    c.set_routes(vec![Route::new("a", "bus/in"), Route::new("in", "bus/in"), Route::new("bus/out", DEVICE), Route::new("bus/out", "rec")]).unwrap();
+    c.set_limit(DEVICE, Some(-3.0)).unwrap();
+    c.set_solo("a", true).unwrap();
+    let mut buf = vec![0.0f32; 2 * 256];
+    input.push(&[0.2; 2048]);
+    let mut sink = vec![0.0f32; 8192];
+    // the first render takes the queued changes and hands the old plans back
+    a.render(&mut buf);
+    let before = count();
+    for _ in 0..40 {
+        a.render(&mut buf);
+    }
+    let after = count();
+    tap.read(&mut sink);
+    assert_eq!(after, before, "the router's render allocated {} times", after - before);
+    // a change arriving mid-run is taken without allocating on the audio side either
+    c.set_muted("a", true).unwrap();
+    let before = count();
+    a.render(&mut buf);
+    assert_eq!(count(), before);
+}

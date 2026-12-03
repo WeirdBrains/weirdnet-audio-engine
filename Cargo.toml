@@ -14,7 +14,7 @@ categories = ["multimedia::audio"]
 include = ["src/**", "scripts/private-pipewire.sh", "README.md", "CHANGELOG.md", "LICENSE"]
 
 [package.metadata.docs.rs]
-features = ["cpal"]
+features = ["cpal", "route"]
 
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
@@ -29,8 +29,11 @@ default = []
 cpal = ["dep:cpal"]
 # Also builds cpal's native PipeWire backend, selectable with `CpalSink::pipewire()`.
 pipewire = ["cpal", "cpal/pipewire"]
+# The router as a local executor of a weirdnet-audio-route graph.
+route = ["dep:weirdnet-audio-route"]
 
 [dependencies]
 weirdnet-media = "0.2"
 crossbeam-queue = "0.3"
 cpal = { version = "0.18", default-features = false, optional = true }
+weirdnet-audio-route = { version = "0.1", optional = true }

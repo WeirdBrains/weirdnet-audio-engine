@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- `router`: a fan-in router of named endpoints (sources, inputs fed from other threads, chaining buses, taps and the device) with routes and gains, a deterministic sum order, refused bus loops, mute, per-destination solo, peak limiters and levels. The render path does not allocate.
+- Feature `route`: the router is the local `Executor` of a weirdnet-audio-route graph (routes between its own endpoints; the rest is listed for a remote executor).
+
 ## [0.4.1] - 2026-12-03
 
 ### Changed

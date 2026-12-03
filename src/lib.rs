@@ -9,6 +9,8 @@
 //!   buffers, volume and mute, and a ducker for the music.
 //! * [`Scene`], [`SceneRenderer`], [`render_offline`]: sounds and sorted events in frames, and the one mixer that plays them: block by block from
 //!   a device callback, or offline for an export that matches live playback sample for sample.
+//! * [`router`]: named endpoints (sources, inputs fed from other threads, buses, taps and the device) wired by routes and mixed
+//!   in a fixed order, with mute, solo and limiters; with the `route` feature, the local executor of a weirdnet-audio-route graph.
 //! * [`WaveformPlayer`]: renders one [`weirdnet_media::waveform::Waveform`] with play, pause, seek, loop and gain, as the simplest source to play and the
 //!   reference for what any other source should do.
 //!
@@ -33,6 +35,9 @@ mod engine;
 mod input;
 mod manual;
 mod player;
+#[cfg(feature = "route")]
+mod route_exec;
+pub mod router;
 mod scene;
 mod sink;
 pub mod talkback;

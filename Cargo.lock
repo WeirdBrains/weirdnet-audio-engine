@@ -1110,7 +1110,18 @@ version = "0.4.1"
 dependencies = [
  "cpal",
  "crossbeam-queue",
+ "weirdnet-audio-route",
  "weirdnet-media",
+]
+
+[[package]]
+name = "weirdnet-audio-route"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5245e196242be052a94e8a1e54c2a13b33e34935978b3786dd87380b4463ac02"
+dependencies = [
+ "serde",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

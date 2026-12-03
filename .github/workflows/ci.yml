@@ -20,9 +20,9 @@ jobs:
         with:
           components: rustfmt, clippy
       - run: cargo fmt --check
-      - run: cargo clippy --locked --all-targets --features cpal -- -D warnings
-      - run: cargo test --locked --features cpal
-      - run: cargo doc --locked --no-deps --features cpal
+      - run: cargo clippy --locked --all-targets --features cpal,route -- -D warnings
+      - run: cargo test --locked --features cpal,route
+      - run: cargo doc --locked --no-deps --features cpal,route
         env:
           RUSTDOCFLAGS: -D warnings
       - run: cargo package --locked
